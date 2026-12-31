@@ -1,3 +1,4 @@
+const config = require('./config');
 const { tx } = require('./db');
 const payments = require('./payments');
 const whatsapp = require('./whatsapp');
@@ -33,6 +34,9 @@ async function nextStep(c, customer, session, text) {
       'INSERT INTO orders (customer_id, address, total_paise) VALUES ($1,$2,$3) RETURNING id',
       [customer.id, text.slice(0, 500), p.price_paise])).rows[0];
     await c.query('INSERT INTO order_items (order_id, product_id, price_paise) VALUES ($1,$2,$3)', [order.id, p.id, p.price_paise]);
+    if (config.PAYMENT_MODE === 'off')
+      return ['start', {},
+        `Order IS${order.id} received\n${p.name}\nTotal: ${rs(p.price_paise)}\n\nOur team will message you here for payment. Thank you!`];
     const link = await payments.createLink({ orderId: order.id, amount: p.price_paise, phone: customer.phone });
     await c.query('INSERT INTO payments (order_id, gateway_link_id) VALUES ($1,$2)', [order.id, link.id]);
     return ['payment', { orderId: order.id, url: link.url },
